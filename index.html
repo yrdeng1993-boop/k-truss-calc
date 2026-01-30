@@ -3,19 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>K支架重量與報價計算機 (精算版)</title>
+    <title>K支架重量計算機 (排序優化版)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <style>
         body { font-family: "Microsoft JhengHei", "Segoe UI", sans-serif; background-color: #f1f5f9; color: #334155; }
         
-        /* Input Styles */
-        .input-group { margin-bottom: 0.5rem; }
-        .input-label { font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem; display: block; }
+        /* Card & Layout */
+        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0; }
+        
+        /* Inputs */
+        .input-group { margin-bottom: 1rem; }
+        .input-label { font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.4rem; display: block; }
+        .input-wrapper { position: relative; }
         .input-field { 
             width: 100%; 
-            padding: 0.75rem; 
+            padding: 0.75rem 1rem; 
+            padding-right: 2.5rem;
             border: 1px solid #cbd5e1; 
             border-radius: 0.5rem; 
             background: #fff; 
@@ -24,72 +29,55 @@
             color: #1e293b;
             transition: all 0.2s; 
         }
-        .input-field:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); outline: none; }
-        .input-unit { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: #94a3b8; font-weight: bold; pointer-events: none; }
+        .input-field:focus { border-color: #3b82f6; ring: 2px solid #bfdbfe; outline: none; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        .input-field.warning { border-color: #ef4444; background-color: #fef2f2; }
+        .input-unit { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: #94a3b8; font-weight: bold; pointer-events: none; }
 
-        /* Card Styles */
-        .card { background: white; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border: 1px solid #e2e8f0; }
-        
-        /* Result Box */
-        .result-box { background: linear-gradient(to bottom, #f8fafc, #f1f5f9); border-radius: 0.75rem; padding: 1.25rem; text-align: center; border: 1px solid #e2e8f0; }
-        .result-title { font-size: 0.8rem; color: #64748b; font-weight: 700; margin-bottom: 0.25rem; }
-        .result-num { font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1; }
-        .result-unit { font-size: 0.85rem; color: #64748b; margin-top: 0.25rem; }
-
-        /* Table */
-        .history-table th { background-color: #f8fafc; color: #64748b; font-size: 0.75rem; text-transform: uppercase; padding: 0.75rem; border-bottom: 2px solid #e2e8f0; }
-        .history-table td { padding: 0.75rem; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; vertical-align: middle; }
-        .history-table tr:hover { background-color: #f8fafc; }
+        /* Result Boxes */
+        .result-card { background: linear-gradient(to bottom right, #ffffff, #f8fafc); border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1.25rem; text-align: center; }
+        .result-label { font-size: 0.85rem; color: #64748b; font-weight: 700; margin-bottom: 0.25rem; }
+        .result-value { font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.2; }
+        .result-sub { font-size: 0.85rem; color: #94a3b8; font-weight: 600; }
 
         /* SVG */
-        .dim-line { stroke: #dc2626; stroke-width: 1.5; marker-end: url(#arrow); marker-start: url(#arrow); }
+        .dim-line { stroke: #dc2626; stroke-width: 1.5; }
         .dim-text { font-size: 12px; fill: #dc2626; font-weight: bold; font-family: sans-serif; }
-        .chord-circle { stroke: #1e293b; stroke-width: 1; fill: #475569; }
+        .dim-marker { fill: #dc2626; }
     </style>
 </head>
 <body>
 
-<div id="app" class="container mx-auto p-4 max-w-6xl">
+<div id="app" class="container mx-auto p-4 max-w-6xl min-h-screen flex flex-col">
     
-    <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+    <div class="flex justify-between items-center mb-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
         <div class="flex items-center gap-3">
-            <div class="bg-slate-800 text-white p-2.5 rounded-lg shadow-md">
+            <div class="bg-slate-800 text-white p-2.5 rounded-lg">
                 <i class="ph ph-calculator text-2xl"></i>
             </div>
             <div>
-                <h1 class="text-2xl font-bold text-slate-800">K支架計算機</h1>
-                <p class="text-xs text-slate-500 font-bold">精算版 v2.1</p>
+                <h1 class="text-xl font-bold text-slate-800">K支架重量計算機</h1>
+                <p class="text-xs text-slate-500 font-bold">Ver 6.1 排序優化版</p>
             </div>
         </div>
-        <div class="flex gap-2">
-            <button @click="resetInputs" class="btn-secondary px-4 py-2 rounded-lg border bg-white hover:bg-slate-50 text-sm font-bold text-slate-600 flex items-center gap-2">
-                <i class="ph ph-arrow-counter-clockwise"></i> 重置
-            </button>
-            <button @click="window.print()" class="btn-primary px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold flex items-center gap-2 shadow-lg shadow-slate-500/20">
-                <i class="ph ph-printer"></i> 列印
-            </button>
-        </div>
+        <button @click="window.print()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition">
+            <i class="ph ph-printer"></i> 列印
+        </button>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow">
         
-        <div class="lg:col-span-7 space-y-6">
+        <div class="lg:col-span-5 space-y-6">
             
             <div class="card p-6">
-                <h3 class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2 border-b pb-3">
-                    <span class="w-1.5 h-6 bg-blue-500 rounded-full"></span> 規格設定
+                <h3 class="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2 border-b pb-3 border-slate-100">
+                    <span class="w-1.5 h-5 bg-blue-600 rounded-full"></span> 產品規格
                 </h3>
 
-                <div v-if="inputs.height > 200" class="mb-6 bg-amber-50 border-l-4 border-amber-500 p-3 rounded-r text-sm text-amber-800 flex items-start gap-2">
-                    <i class="ph ph-warning-circle text-lg mt-0.5"></i>
-                    <span>高度大於 200mm，請與工廠確認生產可行性。</span>
-                </div>
-
-                <div class="grid grid-cols-2 md:grid-cols-3 gap-5">
+                <div class="grid grid-cols-2 gap-x-4 gap-y-2">
                     
                     <div class="input-group">
                         <label class="input-label">1. 上弦線徑 (1支)</label>
-                        <div class="relative">
+                        <div class="input-wrapper">
                             <input type="number" v-model.number="inputs.upDia" step="0.5" min="0" class="input-field">
                             <span class="input-unit">mm</span>
                         </div>
@@ -97,7 +85,7 @@
 
                     <div class="input-group">
                         <label class="input-label">2. 下弦線徑 (2支)</label>
-                        <div class="relative">
+                        <div class="input-wrapper">
                             <input type="number" v-model.number="inputs.lowDia" step="0.5" min="0" class="input-field">
                             <span class="input-unit">mm</span>
                         </div>
@@ -105,23 +93,24 @@
 
                     <div class="input-group">
                         <label class="input-label">3. 支弦線徑 (K網)</label>
-                        <div class="relative">
+                        <div class="input-wrapper">
                             <input type="number" v-model.number="inputs.supDia" step="0.5" min="0" class="input-field">
                             <span class="input-unit">mm</span>
                         </div>
                     </div>
 
                     <div class="input-group">
-                        <label class="input-label">4. 支架全高 H</label>
-                        <div class="relative">
-                            <input type="number" v-model.number="inputs.height" step="10" min="0" class="input-field">
+                        <label class="input-label text-blue-600">4. 全高 H</label>
+                        <div class="input-wrapper">
+                            <input type="number" v-model.number="inputs.height" step="10" min="0" 
+                                   :class="['input-field', inputs.height > 200 ? 'warning' : '']">
                             <span class="input-unit">mm</span>
                         </div>
                     </div>
 
                     <div class="input-group">
-                        <label class="input-label text-red-600">5. 內淨寬 W</label>
-                        <div class="relative">
+                        <label class="input-label text-blue-600">5. 內淨寬 W</label>
+                        <div class="input-wrapper">
                             <input type="number" v-model.number="inputs.width" step="10" min="0" class="input-field">
                             <span class="input-unit">mm</span>
                         </div>
@@ -129,180 +118,157 @@
 
                     <div class="input-group">
                         <label class="input-label">6. 單支長度 L</label>
-                        <div class="relative">
+                        <div class="input-wrapper">
                             <input type="number" v-model.number="inputs.length" step="0.1" min="0" class="input-field">
                             <span class="input-unit">m</span>
                         </div>
                     </div>
 
                 </div>
+                
+                <div v-if="inputs.height > 200" class="mt-[-10px] mb-4 bg-red-50 text-red-600 text-xs font-bold p-2 rounded flex items-center gap-2 border border-red-100 animate-pulse">
+                    <i class="ph ph-warning-circle text-lg"></i>
+                    請再跟工廠確認 (高度 > 20cm)
+                </div>
 
-                <div class="border-t border-slate-100 my-6"></div>
+            </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <div class="input-group">
-                        <label class="input-label">訂購數量</label>
-                        <div class="relative">
-                            <input type="number" v-model.number="inputs.qty" min="1" class="input-field bg-blue-50 border-blue-200 text-blue-700">
-                            <span class="input-unit text-blue-400">支</span>
+            <div class="card p-6 bg-slate-50 border-slate-200">
+                <h3 class="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-emerald-500 rounded-full"></span> 訂購資訊
+                </h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="input-group mb-0">
+                        <label class="input-label">預計訂購數量</label>
+                        <div class="input-wrapper">
+                            <input type="number" v-model.number="inputs.qty" class="input-field text-blue-700">
+                            <span class="input-unit">支</span>
                         </div>
                     </div>
-                    <div class="input-group">
-                        <label class="input-label text-emerald-600">單價 (選填)</label>
-                        <div class="relative">
-                            <input type="number" v-model.number="inputs.pricePerKg" placeholder="0.0" class="input-field pl-8 border-emerald-200 focus:border-emerald-500">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500 font-bold">$</span>
-                            <span class="input-unit text-emerald-500">元/kg</span>
+                    <div class="input-group mb-0">
+                        <label class="input-label">單價 (選填)</label>
+                        <div class="input-wrapper">
+                            <input type="number" v-model.number="inputs.pricePerKg" placeholder="0.0" class="input-field">
+                            <span class="input-unit">元/kg</span>
                         </div>
                     </div>
                 </div>
-
-                <button @click="addToHistory" class="w-full mt-4 py-3.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold shadow-lg shadow-slate-900/10 transition-all flex justify-center items-center gap-2">
-                    <i class="ph ph-plus-circle text-xl"></i> 加入歷史紀錄
-                </button>
             </div>
 
         </div>
 
-        <div class="lg:col-span-5 space-y-6">
+        <div class="lg:col-span-7 space-y-6">
             
-            <div class="card p-6 bg-white">
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="result-box">
-                        <div class="result-title">單支重量</div>
-                        <div class="result-num">{{ singleWeight.toFixed(4) }}</div>
-                        <div class="result-unit">kg / 支</div>
+            <div class="card p-6">
+                <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">計算結果</h3>
+                
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="result-card bg-blue-50/50 border-blue-100">
+                        <div class="result-label text-blue-800">單支重量</div>
+                        <div class="result-value text-blue-900">{{ singleWeight.toFixed(4) }}</div>
+                        <div class="result-sub">kg / 支</div>
                     </div>
-                    <div class="result-box bg-emerald-50 border-emerald-100">
-                        <div class="result-title text-emerald-600">單支金額</div>
-                        <div class="result-num text-emerald-700">
-                            <span class="text-xl align-top">$</span>{{ singlePrice > 0 ? singlePrice.toFixed(1) : '-' }}
+                    <div class="result-card bg-emerald-50/50 border-emerald-100">
+                        <div class="result-label text-emerald-800">單支金額</div>
+                        <div class="result-value text-emerald-900">
+                            <span class="text-lg align-top text-emerald-600">$</span>{{ singlePrice > 0 ? singlePrice.toFixed(1) : '-' }}
                         </div>
-                        <div class="result-unit text-emerald-600">NTD</div>
+                        <div class="result-sub">NTD</div>
                     </div>
                 </div>
 
-                <div class="mt-6 pt-5 border-t border-dashed border-gray-200">
-                    <div class="flex justify-between items-end mb-1">
-                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">訂單總重 ({{inputs.qty}}支)</span>
-                        <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider">預估總價</span>
-                    </div>
+                <div class="pt-6 border-t border-dashed border-gray-200">
                     <div class="flex justify-between items-end">
-                        <div class="text-2xl font-black text-slate-700">{{ totalWeight.toFixed(1) }} <span class="text-sm font-bold text-slate-400">kg</span></div>
-                        <div class="text-3xl font-black text-emerald-600">${{ totalPrice > 0 ? Math.round(totalPrice).toLocaleString() : '-' }}</div>
+                        <div class="text-left">
+                            <div class="text-xs font-bold text-slate-400 mb-1">訂單總重 ({{inputs.qty}}支)</div>
+                            <div class="text-3xl font-black text-slate-700">{{ totalWeight.toFixed(1) }} <span class="text-sm font-bold text-slate-400">kg</span></div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-bold text-emerald-600 mb-1">預估總金額</div>
+                            <div class="text-4xl font-black text-emerald-600">${{ totalPriceStr }}</div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card bg-white flex flex-col items-center justify-center p-4 relative min-h-[280px]">
-                <div class="absolute top-3 left-4 text-xs font-bold text-slate-400 flex items-center gap-1">
-                    <i class="ph ph-eye"></i> 斷面示意圖
+            <div class="card bg-white flex flex-col items-center justify-center p-6 min-h-[320px]">
+                <div class="w-full flex justify-between items-center mb-4 px-2">
+                    <span class="text-xs font-bold text-slate-400 flex items-center gap-1">
+                        <i class="ph ph-ruler"></i> 斷面示意圖
+                    </span>
+                    <span class="text-[10px] text-slate-300 font-mono">
+                         Unit: mm
+                    </span>
                 </div>
                 
-                <svg width="240" height="220" viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg">
+                <svg width="280" height="260" viewBox="0 0 280 260" xmlns="http://www.w3.org/2000/svg">
                     <defs>
                         <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="1.5" orient="auto">
                             <polygon points="0 0, 6 1.5, 0 3" fill="#dc2626" />
                         </marker>
                     </defs>
                     
-                    <line x1="120" y1="10" x2="120" y2="190" stroke="#f1f5f9" stroke-dasharray="4" />
+                    <line x1="140" y1="10" x2="140" y2="250" stroke="#f1f5f9" stroke-dasharray="4" />
 
-                    <path d="M120 40 L80 170 M120 40 L160 170" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round" />
+                    <path d="M140 50 L90 210 M140 50 L190 210" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linejoin="round" />
 
-                    <circle cx="120" cy="40" :r="inputs.upDia" class="chord-circle"/>
-                    <text x="120" y="25" text-anchor="middle" class="text-[10px] fill-slate-500 font-bold">上弦 {{inputs.upDia}}</text>
+                    <circle cx="140" cy="50" :r="inputs.upDia" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+                    <circle cx="90" cy="210" :r="inputs.lowDia" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+                    <circle cx="190" cy="210" :r="inputs.lowDia" fill="#475569" stroke="#1e293b" stroke-width="1"/>
 
-                    <circle cx="80" cy="170" :r="inputs.lowDia" class="chord-circle"/>
-                    <circle cx="160" cy="170" :r="inputs.lowDia" class="chord-circle"/>
-                    <text x="120" y="200" text-anchor="middle" class="text-[10px] fill-slate-500 font-bold">下弦 {{inputs.lowDia}}</text>
+                    <text x="140" y="30" text-anchor="middle" class="text-[10px] fill-slate-500 font-bold">上弦 {{inputs.upDia}}</text>
+                    <text x="140" y="240" text-anchor="middle" class="text-[10px] fill-slate-500 font-bold">下弦 {{inputs.lowDia}}</text>
 
-                    <line x1="30" y1="30" x2="90" y2="30" stroke="#cbd5e1" stroke-dasharray="2" />
-                    <line x1="30" y1="170" x2="60" y2="170" stroke="#cbd5e1" stroke-dasharray="2" />
-                    <line x1="35" y1="30" x2="35" y2="170" class="dim-line" />
-                    <text x="30" y="105" text-anchor="end" class="dim-text">H: {{ inputs.height }}</text>
+                    <line x1="40" y1="40" x2="130" y2="40" stroke="#cbd5e1" stroke-dasharray="2" />
+                    <line x1="40" y1="220" x2="80" y2="220" stroke="#cbd5e1" stroke-dasharray="2" />
+                    
+                    <line x1="50" y1="40" x2="50" y2="220" class="dim-line" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+                    <circle cx="140" cy="40" r="3" class="dim-marker" />
+                    <circle cx="90" cy="220" r="3" class="dim-marker" />
+                    
+                    <text x="45" y="130" text-anchor="end" class="dim-text">H:{{inputs.height}}</text>
 
-                    <line x1="80" y1="170" x2="80" y2="185" stroke="#cbd5e1" stroke-dasharray="2" />
-                    <line x1="160" y1="170" x2="160" y2="185" stroke="#cbd5e1" stroke-dasharray="2" />
-                    <line x1="80" y1="180" x2="160" y2="180" class="dim-line" />
-                    <text x="120" y="175" text-anchor="middle" class="dim-text" dy="-3">W: {{ inputs.width }}</text>
+                    <line x1="90" y1="210" x2="90" y2="235" stroke="#cbd5e1" stroke-dasharray="2" />
+                    <line x1="190" y1="210" x2="190" y2="235" stroke="#cbd5e1" stroke-dasharray="2" />
+                    
+                    <line x1="90" y1="228" x2="190" y2="228" class="dim-line" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+                    <circle cx="95" cy="210" r="3" class="dim-marker" />
+                    <circle cx="185" cy="210" r="3" class="dim-marker" />
+                    
+                    <text x="140" y="222" text-anchor="middle" class="dim-text">W:{{inputs.width}}</text>
+
                 </svg>
-                <div class="text-xs text-slate-400 mt-2">
-                    預估總寬: <span class="font-mono font-bold text-slate-600">{{ (inputs.width + inputs.lowDia * 2).toFixed(1) }}</span> mm
-                </div>
             </div>
 
-        </div>
-    </div>
-
-    <div class="card overflow-hidden">
-        <div class="bg-slate-800 text-white px-5 py-3 flex justify-between items-center">
-            <h3 class="font-bold flex items-center gap-2 text-sm">
-                <i class="ph ph-clock-counter-clockwise text-lg"></i> 計算紀錄
-            </h3>
-            <button v-if="history.length > 0" @click="clearHistory" class="text-xs bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded transition">清空</button>
-        </div>
-        
-        <div v-if="history.length === 0" class="p-8 text-center text-slate-400 text-sm">
-            無紀錄
-        </div>
-
-        <div v-else class="overflow-x-auto">
-            <table class="w-full history-table">
-                <thead>
-                    <tr>
-                        <th class="text-left">規格 (上/下/支, HxWxL)</th>
-                        <th class="text-right">數量</th>
-                        <th class="text-right">單重 (kg)</th>
-                        <th class="text-right">單價 ($)</th>
-                        <th class="text-right">總價 ($)</th>
-                        <th class="text-center"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="(item, index) in history" :key="index">
-                        <td>
-                            <div class="font-bold text-slate-700">{{ item.upDia }}/{{ item.lowDia }}/{{ item.supDia }}</div>
-                            <div class="text-xs text-slate-500">{{ item.height }}x{{ item.width }}x{{ item.length }}m</div>
-                        </td>
-                        <td class="text-right font-mono">{{ item.qty }}</td>
-                        <td class="text-right font-mono text-blue-600 font-bold">{{ item.singleWeight }}</td>
-                        <td class="text-right font-mono text-emerald-600">{{ item.singlePrice }}</td>
-                        <td class="text-right font-mono font-black text-slate-700">{{ item.totalPrice }}</td>
-                        <td class="text-center">
-                            <button @click="removeHistory(index)" class="text-slate-300 hover:text-red-500 transition"><i class="ph ph-trash text-lg"></i></button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
         </div>
     </div>
 
 </div>
 
 <script>
-    const { createApp, reactive, computed, ref } = Vue;
+    const { createApp, reactive, computed } = Vue;
 
     createApp({
         setup() {
-            // State
+            // Initial State
             const inputs = reactive({
-                height: 90,
-                width: 40,
-                length: 0.4,
                 upDia: 6,
                 lowDia: 5,
                 supDia: 5,
+                height: 90,
+                width: 40,
+                length: 0.4,
                 qty: 10000,
-                pricePerKg: null
+                pricePerKg: 50
             });
 
-            const history = ref([]);
-
             // Physics Constants
-            const DENSITY = 7850; // kg/m^3
-            const PITCH = 200; // mm
-            const SAFETY_FACTOR = 1.015; // 1.5% Loss
+            const DENSITY = 7850; 
+
+            // Helper for Excel-like rounding
+            const excelRound = (num, decimals) => {
+                return Math.round(num * Math.pow(10, decimals)) / Math.pow(10, decimals);
+            };
 
             const calculateWireWeight = (mm, count, lengthMeters) => {
                 const radiusM = (mm / 2) / 1000;
@@ -310,81 +276,59 @@
                 return area * DENSITY * lengthMeters * count;
             };
 
-            const weights = computed(() => {
+            const singleWeight = computed(() => {
                 // 1. Up Chord
                 const wUp = calculateWireWeight(inputs.upDia, 1, 1);
+                
                 // 2. Low Chord
                 const wLow = calculateWireWeight(inputs.lowDia, 2, 1);
-                // 3. Web Chord
-                const h_eff = inputs.height; 
-                const w_eff = (inputs.width + inputs.lowDia) / 2; 
-                const p_half = PITCH / 2;
-                const hypotenuse = Math.sqrt(Math.pow(h_eff, 2) + Math.pow(w_eff, 2) + Math.pow(p_half, 2));
-                const legsPerMeter = 1000 / p_half;
-                const totalWebLengthPerMeter = legsPerMeter * hypotenuse * 2 / 1000;
+                
+                // 3. Web Chord (Specific User Formula)
+                // ROUND(PI()*d^2/4000 * 7.85 * ROUND(((W/20)^2 + (H/10+0.5)^2 + 100)^0.5 / 10, 3) * 1 * 2, 4)
+                
+                const d = inputs.supDia;
+                const W = inputs.width;
+                const H = inputs.height;
 
-                const wSup = calculateWireWeight(inputs.supDia, 1, totalWebLengthPerMeter) * SAFETY_FACTOR;
+                // Base unit weight (kg/m) of the wire itself
+                const baseWireWeight = (Math.PI * Math.pow(d, 2) / 4000) * 7.85;
+                
+                // Length Factor Calculation
+                // ((W/20)^2 + (H/10+0.5)^2 + 100)^0.5
+                const wTerm = Math.pow(W/20, 2);
+                const hTerm = Math.pow(H/10 + 0.5, 2);
+                const rawLen = Math.sqrt(wTerm + hTerm + 100);
+                
+                // ROUND( ... / 10, 3)
+                const lenFactor = excelRound(rawLen / 10, 3);
+                
+                // Final Web Weight
+                // ... * 1 * 2, then ROUND(..., 4)
+                const wSup = excelRound(baseWireWeight * lenFactor * 1 * 2, 4);
 
-                return { up: wUp, low: wLow, sup: wSup };
-            });
-
-            const singleWeight = computed(() => {
-                const perMeter = weights.value.up + weights.value.low + weights.value.sup;
-                return perMeter * inputs.length;
+                // Sum * Length
+                return (wUp + wLow + wSup) * inputs.length;
             });
 
             const totalWeight = computed(() => {
                 return singleWeight.value * inputs.qty;
             });
-
+            
             const singlePrice = computed(() => {
                 return inputs.pricePerKg ? singleWeight.value * inputs.pricePerKg : 0;
             });
 
-            const totalPrice = computed(() => {
-                return inputs.pricePerKg ? totalWeight.value * inputs.pricePerKg : 0;
+            const totalPriceStr = computed(() => {
+                return inputs.pricePerKg ? Math.round(totalWeight.value * inputs.pricePerKg).toLocaleString() : '-';
             });
 
-            // History Actions
-            const addToHistory = () => {
-                history.value.unshift({
-                    height: inputs.height,
-                    width: inputs.width,
-                    length: inputs.length,
-                    upDia: inputs.upDia,
-                    lowDia: inputs.lowDia,
-                    supDia: inputs.supDia,
-                    qty: inputs.qty,
-                    singleWeight: singleWeight.value.toFixed(4), // Precision Update
-                    singlePrice: singlePrice.value > 0 ? singlePrice.value.toFixed(1) : '-', // Precision Update
-                    totalPrice: totalPrice.value > 0 ? Math.round(totalPrice.value).toLocaleString() : '-'
-                });
-            };
-
-            const removeHistory = (index) => {
-                history.value.splice(index, 1);
-            };
-
-            const clearHistory = () => {
-                history.value = [];
-            };
-
-            const resetInputs = () => {
-                Object.assign(inputs, {
-                    height: 90, width: 40, length: 0.4,
-                    upDia: 6, lowDia: 5, supDia: 5,
-                    qty: 10000, pricePerKg: null
-                });
-            };
-
             return {
-                inputs, weights, singleWeight, totalWeight, singlePrice, totalPrice,
-                history, addToHistory, removeHistory, clearHistory, resetInputs
+                inputs,
+                singleWeight, totalWeight, singlePrice, totalPriceStr
             };
         }
     }).mount('#app');
 </script>
 
 </body>
-
 </html>
